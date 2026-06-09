@@ -38,6 +38,45 @@ export type DowntimeNotification = {
 	primaryUrl?: string;
 };
 
+export type TestResult =
+	| { ok: true }
+	| { ok: false; reason: string };
+
+export async function notifyTest(): Promise<TestResult> {
+	if (!isSupported()) {
+		return { ok: false, reason: 'Browser does not support the Notification API.' };
+	}
+	if (Notification.permission === 'denied') {
+		return {
+			ok: false,
+			reason: 'Notifications are blocked. Unblock them in your browser site settings.'
+		};
+	}
+	if (Notification.permission !== 'granted') {
+		const result = await Notification.requestPermission();
+		if (result !== 'granted') {
+			return { ok: false, reason: `Permission not granted (${result}).` };
+		}
+	}
+	try {
+		const note = new Notification('🔔 Test notification', {
+			body: 'Notifications are working. You will be alerted when a service goes down.',
+			tag: 'test-notification'
+		});
+		note.onclick = () => {
+			window.focus();
+			note.close();
+		};
+		return { ok: true };
+	} catch (err) {
+		const msg = err instanceof Error ? err.message : String(err);
+		return {
+			ok: false,
+			reason: `Failed to fire notification: ${msg}. On macOS, also check System Settings → Notifications → your browser is allowed, and Focus/Do Not Disturb is off.`
+		};
+	}
+}
+
 export function notifyDowntime(n: DowntimeNotification): void {
 	if (!isSupported() || Notification.permission !== 'granted') return;
 	const title = n.status === 'down' ? `🔴 ${n.name} is DOWN` : `🟡 ${n.name} degraded`;

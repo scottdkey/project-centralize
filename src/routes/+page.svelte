@@ -15,6 +15,7 @@
 		isSupported as notificationsSupported,
 		loadEnabled as loadNotifyPref,
 		notifyDowntime,
+		notifyTest,
 		requestPermission,
 		saveEnabled as saveNotifyPref,
 		type NotifyPermission
@@ -46,6 +47,21 @@
 
 	let notifyEnabled = $state(false);
 	let notifyPermission = $state<NotifyPermission>('default');
+	let notifyMessage = $state<string | null>(null);
+
+	async function runTestNotification() {
+		const result = await notifyTest();
+		notifyPermission = currentPermission();
+		if (result.ok) {
+			notifyMessage = '✅ Test notification fired. Check your OS notification tray.';
+		} else {
+			notifyMessage = `⚠️ ${result.reason}`;
+		}
+		setTimeout(() => {
+			notifyMessage = null;
+		}, 8000);
+	}
+
 	const prevStatus: Record<string, ProbeResult['status']> = {};
 
 	function primaryRunbook(api: ApiProbe): string | undefined {
@@ -205,6 +221,10 @@
 		<button onclick={toggleNotifications} aria-pressed={notifyEnabled}>
 			{notifyEnabled ? '🔔 Notifications on' : '🔕 Enable notifications'}
 		</button>
+		<button onclick={runTestNotification} title="Send a test notification">Test</button>
+	{/if}
+	{#if notifyMessage}
+		<span class="notify-message">{notifyMessage}</span>
 	{/if}
 	<span class="age">Last: {fmtAge(lastRun)}</span>
 </div>
@@ -449,6 +469,16 @@
 	.notify-state {
 		font-size: 0.85rem;
 		color: #777;
+	}
+
+	.notify-message {
+		font-size: 0.8rem;
+		color: #444;
+		background: #f5f5f7;
+		border: 1px solid #ddd;
+		border-radius: 6px;
+		padding: 0.3rem 0.55rem;
+		max-width: 100%;
 	}
 
 	.note {
